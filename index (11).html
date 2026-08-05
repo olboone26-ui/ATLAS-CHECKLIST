@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<style>
+  :root {
+    --bg-a: #0B0F19;
+    --bg-b: #0E1320;
+    --text: #E8EAF0;
+    --muted: #8B93A7;
+    --muted-2: #6B7288;
+    --muted-3: #5B6376;
+    --border: rgba(255,255,255,0.07);
+    --card: rgba(255,255,255,0.03);
+    --purple: #7C3AED;
+    --purple-soft: rgba(124,58,237,0.07);
+    --purple-border: rgba(124,58,237,0.35);
+    --cyan: #06B6D4;
+    --green: #10B981;
+    --amber: #F59E0B;
+    --red: #EF4444;
+    --yellow: #EAB308;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Inter', system-ui, sans-serif;
+    background: linear-gradient(160deg, var(--bg-a) 0%, var(--bg-b) 100%);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  #app { max-width: 880px; margin: 0 auto; padding: 28px 20px 80px; }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop { 0% { transform: scale(0.9); opacity: 0;} 100% { transform: scale(1); opacity: 1;} }
+  .stagger { opacity: 0; animation: fadeUp 0.45s ease forwards; }
+  .row-fade { animation: fadeIn 0.3s ease; }
+  .check-pop { animation: pop 0.25s ease; }
+  .card-hover { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+  .card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(124,58,237,0.12); border-color: var(--purple-border) !important; }
+  .task-completing { transition: opacity 0.4s ease, transform 0.4s ease; opacity: 0.4; transform: translateX(6px); }
+  input::placeholder, textarea::placeholder { color: var(--muted-3); }
+
+  h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; margin: 0; }
+  .subline { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 20px; }
+  .kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--muted); }
+  .kpi-value { font-size: 26px; font-weight: 700; margin-top: 6px; }
+
+  .capture-box { margin-top: 20px; background: var(--purple-soft); border: 1px solid var(--purple-border); border-radius: 14px; padding: 16px; }
+  .capture-label { color: #A78BFA; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  .capture-row { display: flex; gap: 8px; }
+  #quickInput { flex: 1; background: #0F1420; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px 12px; color: var(--text); font-size: 14px; outline: none; font-family: inherit; }
+  .btn-add { background: var(--purple); border: none; border-radius: 8px; padding: 0 18px; color: white; font-weight: 600; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: filter 0.15s ease; font-family: inherit; }
+  .btn-add:hover { filter: brightness(1.1); }
+  .capture-hint { font-size: 11.5px; color: var(--muted-2); margin-top: 8px; }
+  .capture-hint b { color: #A78BFA; }
+
+  .tabs { display: flex; gap: 6px; margin-top: 24px; flex-wrap: wrap; }
+  .tab-btn { background: rgba(255,255,255,0.04); color: #9AA1B4; border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 6px 14px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
+  .tab-btn.active { background: var(--purple); color: white; border-color: var(--purple); }
+
+  .task-list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .empty-state { color: var(--muted-3); font-size: 13.5px; padding: 32px 8px; text-align: center; }
+
+  .task-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .task-card.overdue { border-color: rgba(239,68,68,0.35); }
+  .task-row { display: flex; align-items: center; gap: 10px; }
+  .checkbox { width: 20px; height: 20px; border-radius: 6px; border: 2px solid #4B5163; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: all 0.15s ease; padding: 0; }
+  .checkbox.done { border-color: var(--green); background: var(--green); }
+  .task-title-wrap { flex: 1; min-width: 0; cursor: pointer; }
+  .task-title { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .task-title.done { text-decoration: line-through; color: var(--muted-3); }
+  .pill { font-size: 12px; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+  .pill-cat { color: var(--muted); background: rgba(255,255,255,0.05); }
+  .icon-btn { background: none; border: none; cursor: pointer; color: var(--muted-3); padding: 2px; display: flex; }
+  .icon-btn:hover { color: var(--text); }
+  .icon-btn.danger:hover { color: var(--red); }
+  .chev { transition: transform 0.15s ease; }
+  .chev.open { transform: rotate(180deg); }
+
+  .task-detail { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .field-label { font-size: 11px; color: var(--muted-2); margin-bottom: 4px; }
+  .field-input { width: 100%; background: #0F1420; border: 1px solid rgba(255,255,255,0.1); border-radius: 7px; padding: 7px 9px; color: var(--text); font-size: 13px; outline: none; font-family: inherit; }
+  textarea.field-input { resize: vertical; }
+  .span-full { grid-column: 1 / -1; }
+
+  @media (max-width: 480px) {
+    .task-row { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+const CATEGORIES = ["Inbox", "Service Billing", "Projects", "Research", "Emails", "Calls", "Finance", "Personal", "Ideas"];
+const PRIORITIES = [
+  { key: "Critical", label: "Critical", icon: "🔥" },
+  { key: "High",     label: "High",     icon: "🔴" },
+  { key: "Medium",   label: "Medium",   icon: "🟡" },
+  { key: "Low",      label: "Low",      icon: "🟢" },
+  { key: "Someday",  label: "Someday",  icon: "💡" },
+];
+const STATUSES = [
+  { key: "New",      color: "#8B93A7" },
+  { key: "Working",  color: "#06B6D4" },
+  { key: "Waiting",  color: "#F59E0B" },
+  { key: "Blocked",  color: "#EF4444" },
+  { key: "Done",     color: "#10B981" },
+  { key: "Deferred", color: "#8B93A7" },
+];
+const STORAGE_KEY = "atlas-tasks-v1";
+
+const priorityMeta = k => PRIORITIES.find(p => p.key === k) || PRIORITIES[2];
+const statusMeta = k => STATUSES.find(s => s.key === k) || STATUSES[0];
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+let tasks = [];
+let filter = "All";
+let expandedId = null;
+let newlyAddedId = null;
+
+function loadTasks() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    tasks = raw ? JSON.parse(raw) : [];
+  } catch { tasks = []; }
+}
+function saveTasks() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); } catch {}
+}
+
+function addTask(title) {
+  title = title.trim();
+  if (!title) return;
+  const t = {
+    id: uid(), title, category: "Inbox", priority: "Medium", status: "New",
+    due: "", notes: "", created: todayStr(), completedAt: null
+  };
+  tasks.unshift(t);
+  newlyAddedId = t.id;
+  saveTasks();
+  render();
+  setTimeout(() => { newlyAddedId = null; }, 500);
+}
+
+function updateTask(id, patch) {
+  tasks = tasks.map(t => t.id === id ? { ...t, ...patch } : t);
+  saveTasks();
+  render();
+}
+
+function toggleDone(id) {
+  tasks = tasks.map(t => {
+    if (t.id !== id) return t;
+    return t.status === "Done"
+      ? { ...t, status: "New", completedAt: null }
+      : { ...t, status: "Done", completedAt: todayStr() };
+  });
+  saveTasks();
+  render();
+}
+
+function removeTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  if (expandedId === id) expandedId = null;
+  saveTasks();
+  render();
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function render() {
+  const active = tasks.filter(t => t.status !== "Done");
+  const overdue = active.filter(t => t.due && t.due < todayStr());
+  const dueToday = active.filter(t => t.due === todayStr());
+  const highPriority = active.filter(t => t.priority === "Critical" || t.priority === "High");
+  const waiting = active.filter(t => t.status === "Waiting");
+  const doneToday = tasks.filter(t => t.completedAt === todayStr());
+
+  const filtered = tasks.filter(t => {
+    if (filter === "All") return t.status !== "Done";
+    if (filter === "High Priority") return (t.priority === "Critical" || t.priority === "High") && t.status !== "Done";
+    if (filter === "Due Today") return t.due === todayStr() && t.status !== "Done";
+    if (filter === "Waiting") return t.status === "Waiting";
+    if (filter === "Overdue") return t.due && t.due < todayStr() && t.status !== "Done";
+    if (filter === "Completed") return t.status === "Done";
+    return true;
+  }).sort((a, b) => {
+    const order = { Critical: 0, High: 1, Medium: 2, Low: 3, Someday: 4 };
+    return (order[a.priority] ?? 5) - (order[b.priority] ?? 5);
+  });
+
+  const tabs = ["All", "High Priority", "Due Today", "Waiting", "Overdue", "Completed"];
+
+  const kpis = [
+    { label: "Due Today", value: dueToday.length, icon: "clock", color: "#06B6D4" },
+    { label: "High Priority", value: highPriority.length, icon: "flame", color: "#EF4444" },
+    { label: "Overdue", value: overdue.length, icon: "circle", color: "#F59E0B" },
+    { label: "Waiting", value: waiting.length, icon: "loader", color: "#8B93A7" },
+    { label: "Done Today", value: doneToday.length, icon: "check-circle-2", color: "#10B981" },
+  ];
+
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <div class="stagger" style="animation-delay:0ms">
+      <h1>Atlas</h1>
+      <p class="subline">${active.length} open · ${overdue.length > 0 ? overdue.length + ' overdue' : 'nothing overdue'}</p>
+    </div>
+
+    <div class="kpi-grid">
+      ${kpis.map((k, i) => `
+        <div class="kpi-card stagger card-hover" style="animation-delay:${60 + i * 55}ms">
+          <div class="kpi-top"><span>${k.label}</span><i data-lucide="${k.icon}" style="width:16px;height:16px;color:${k.color}"></i></div>
+          <div class="kpi-value">${k.value}</div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="capture-box stagger card-hover" style="animation-delay:330ms">
+      <div class="capture-label">⚡ Quick Capture</div>
+      <div class="capture-row">
+        <input id="quickInput" placeholder="Bill Job 24-188, waiting on tech paperwork…" autocomplete="off" />
+        <button class="btn-add" id="addBtn"><i data-lucide="plus" style="width:16px;height:16px"></i> Add</button>
+      </div>
+      <p class="capture-hint">Lands in <b>Inbox</b> as Medium priority — click any task below to assign a category, priority, status, or due date.</p>
+    </div>
+
+    <div class="tabs stagger" style="animation-delay:380ms">
+      ${tabs.map(tab => `
+        <button class="tab-btn ${filter === tab ? 'active' : ''}" data-tab="${esc(tab)}">
+          ${esc(tab)}${tab === 'Waiting' && waiting.length ? ' (' + waiting.length + ')' : ''}${tab === 'Overdue' && overdue.length ? ' (' + overdue.length + ')' : ''}
+        </button>
+      `).join('')}
+    </div>
+
+    <div class="task-list">
+      ${filtered.length === 0 ? `
+        <div class="empty-state stagger" style="animation-delay:420ms">
+          Nothing here. ${filter === 'All' ? 'Drop something into Quick Capture above.' : 'Switch tabs or clear the filter.'}
+        </div>
+      ` : filtered.map((t, i) => renderTask(t, i)).join('')}
+    </div>
+  `;
+
+  lucide.createIcons();
+  attachEvents();
+  document.getElementById('quickInput')?.focus();
+}
+
+function renderTask(t, i) {
+  const pm = priorityMeta(t.priority);
+  const sm = statusMeta(t.status);
+  const isOverdue = t.due && t.due < todayStr() && t.status !== "Done";
+  const expanded = expandedId === t.id;
+  const isNew = newlyAddedId === t.id;
+
+  return `
+    <div class="task-card card-hover ${isOverdue ? 'overdue' : ''} ${t.status === 'Done' ? 'task-completing' : ''} ${isNew ? 'stagger' : 'row-fade'}"
+         style="animation-delay:${isNew ? '0ms' : Math.min(i * 25, 300) + 'ms'}" data-id="${t.id}">
+      <div class="task-row">
+        <button class="checkbox ${t.status === 'Done' ? 'done check-pop' : ''}" data-action="toggle" data-id="${t.id}">
+          ${t.status === 'Done' ? '<i data-lucide="check" style="width:13px;height:13px;color:white"></i>' : ''}
+        </button>
+        <div class="task-title-wrap" data-action="expand" data-id="${t.id}">
+          <div class="task-title ${t.status === 'Done' ? 'done' : ''}">${esc(t.title)}</div>
+        </div>
+        <span class="pill pill-cat">${esc(t.category)}</span>
+        <span class="pill" style="color:${sm.color};background:${sm.color}20">${esc(t.status)}</span>
+        <span title="${pm.label}">${pm.icon}</span>
+        ${t.due ? `<span class="pill" style="color:${isOverdue ? '#EF4444' : '#8B93A7'};background:transparent;padding:0">${esc(t.due)}</span>` : ''}
+        <button class="icon-btn" data-action="expand" data-id="${t.id}"><i data-lucide="chevron-down" class="chev ${expanded ? 'open' : ''}" style="width:15px;height:15px"></i></button>
+        <button class="icon-btn danger" data-action="delete" data-id="${t.id}"><i data-lucide="trash-2" style="width:15px;height:15px"></i></button>
+      </div>
+      ${expanded ? `
+        <div class="task-detail row-fade">
+          <div>
+            <div class="field-label">Category</div>
+            <select class="field-input" data-field="category" data-id="${t.id}">
+              ${CATEGORIES.map(c => `<option value="${esc(c)}" ${t.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <div class="field-label">Priority</div>
+            <select class="field-input" data-field="priority" data-id="${t.id}">
+              ${PRIORITIES.map(p => `<option value="${p.key}" ${t.priority === p.key ? 'selected' : ''}>${p.icon} ${p.label}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <div class="field-label">Status</div>
+            <select class="field-input" data-field="status" data-id="${t.id}">
+              ${STATUSES.map(s => `<option value="${s.key}" ${t.status === s.key ? 'selected' : ''}>${s.key}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <div class="field-label">Due date</div>
+            <input type="date" class="field-input" data-field="due" data-id="${t.id}" value="${t.due || ''}" />
+          </div>
+          <div class="span-full">
+            <div class="field-label">Notes</div>
+            <textarea class="field-input" rows="2" data-field="notes" data-id="${t.id}" placeholder="Context, job number, who you're waiting on…">${esc(t.notes || '')}</textarea>
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function attachEvents() {
+  document.getElementById('addBtn')?.addEventListener('click', () => {
+    const input = document.getElementById('quickInput');
+    addTask(input.value);
+  });
+  document.getElementById('quickInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') addTask(e.target.value);
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => { filter = btn.dataset.tab; render(); });
+  });
+
+  document.querySelectorAll('[data-action="toggle"]').forEach(el => {
+    el.addEventListener('click', () => toggleDone(el.dataset.id));
+  });
+  document.querySelectorAll('[data-action="expand"]').forEach(el => {
+    el.addEventListener('click', () => {
+      const id = el.dataset.id;
+      expandedId = expandedId === id ? null : id;
+      render();
+    });
+  });
+  document.querySelectorAll('[data-action="delete"]').forEach(el => {
+    el.addEventListener('click', (e) => { e.stopPropagation(); removeTask(el.dataset.id); });
+  });
+
+  document.querySelectorAll('[data-field]').forEach(el => {
+    el.addEventListener('change', () => {
+      const id = el.dataset.id;
+      const field = el.dataset.field;
+      const patch = { [field]: el.value };
+      if (field === 'status') patch.completedAt = el.value === 'Done' ? todayStr() : null;
+      updateTask(id, patch);
+    });
+  });
+}
+
+loadTasks();
+render();
+</script>
+</body>
+</html>
